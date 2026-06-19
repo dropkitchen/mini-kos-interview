@@ -1,0 +1,66 @@
+openapi: 3.0.3
+info:
+  title: KitchenOS Cooking Session API
+  version: "1.0.0"
+  description: >
+    Source-of-truth spec for the cooking-session service. Routes AND the API
+    Gateway integrations are generated from this file by the shared
+    KitchenOSRestApiGateway CDK construct (SpecRestApi). The
+    x-amazon-apigateway-integration blocks link each method to a Lambda by
+    logical id (here: CookingSessionsApiLambda); the construct substitutes the
+    real invoke ARN at synth time.
+paths:
+  /sessions:
+    post:
+      operationId: startSession
+      summary: Start a cooking session
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StartSessionRequest" }
+      responses:
+        "200": { description: Session created, content: { application/json: { schema: { $ref: "#/components/schemas/CookingSession" } } } }
+      x-amazon-apigateway-integration: &cooking_lambda
+        type: aws_proxy
+        httpMethod: POST
+        # placeholder substituted with the Lambda invoke ARN by the construct
+        uri: "x-lambda://CookingSessionsApiLambda"
+        payloadFormatVersion: "1.0"
+  /sessions/{session_id}:
+    get:
+      operationId: getSession
+      summary: Get a cooking session
+      parameters:
+        - { name: session_id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/CookingSession" } } } }
+        "404": { description: Not found }
+      x-amazon-apigateway-integration: *cooking_lambda
+  /sessions/{session_id}/advance:
+    post:
+      operationId: advanceSession
+      summary: Advance the session to the next step
+      parameters:
+        - { name: session_id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/CookingSession" } } } }
+      x-amazon-apigateway-integration: *cooking_lambda
+components:
+  schemas:
+    StartSessionRequest:
+      type: object
+      required: [recipe_id, device_id]
+      properties:
+        recipe_id: { type: string }
+        device_id: { type: string }
+    CookingSession:
+      type: object
+      properties:
+        session_id: { type: string }
+        recipe_id: { type: string }
+        device_id: { type: string }
+        status: { type: string, enum: [active, completed] }
+        current_step: { type: integer }
+        last_temperature_c: { type: number, nullable: true }
+        started_at: { type: string, format: date-time }

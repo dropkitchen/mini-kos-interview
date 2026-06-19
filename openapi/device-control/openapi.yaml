@@ -1,0 +1,67 @@
+openapi: 3.0.3
+info:
+  title: KitchenOS Device Control API
+  version: "1.0.0"
+  description: >
+    Source-of-truth spec for the device-control service. Each operation's
+    x-amazon-apigateway-integration links to the DeviceControlApiLambda function
+    by logical id.
+paths:
+  /devices:
+    post:
+      operationId: registerDevice
+      summary: Register a device
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RegisterDeviceRequest" }
+      responses:
+        "200": { description: Registered, content: { application/json: { schema: { $ref: "#/components/schemas/Device" } } } }
+      x-amazon-apigateway-integration: &device_lambda
+        type: aws_proxy
+        httpMethod: POST
+        uri: "x-lambda://DeviceControlApiLambda"
+        payloadFormatVersion: "1.0"
+  /devices/{device_id}:
+    get:
+      operationId: getDevice
+      parameters:
+        - { name: device_id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Device" } } } }
+      x-amazon-apigateway-integration: *device_lambda
+  /devices/{device_id}/telemetry:
+    post:
+      operationId: reportTelemetry
+      parameters:
+        - { name: device_id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TelemetryRequest" }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Device" } } } }
+      x-amazon-apigateway-integration: *device_lambda
+components:
+  schemas:
+    RegisterDeviceRequest:
+      type: object
+      required: [device_id, model]
+      properties:
+        device_id: { type: string }
+        model: { type: string }
+    TelemetryRequest:
+      type: object
+      required: [temperature_c]
+      properties:
+        temperature_c: { type: number }
+    Device:
+      type: object
+      properties:
+        device_id: { type: string }
+        model: { type: string }
+        state: { type: string, enum: [idle, cooking, offline] }
+        last_temperature_c: { type: number, nullable: true }
+        registered_at: { type: string, format: date-time }

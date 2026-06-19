@@ -1,0 +1,59 @@
+openapi: 3.0.3
+info:
+  title: KitchenOS Recipes API
+  version: "1.0.0"
+  description: >
+    Source-of-truth spec for the recipes service. Each operation's
+    x-amazon-apigateway-integration links to the RecipesApiLambda function by
+    logical id.
+paths:
+  /recipes:
+    post:
+      operationId: createRecipe
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateRecipeRequest" }
+      responses:
+        "200": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/Recipe" } } } }
+      x-amazon-apigateway-integration: &recipes_lambda
+        type: aws_proxy
+        httpMethod: POST
+        uri: "x-lambda://RecipesApiLambda"
+        payloadFormatVersion: "1.0"
+  /recipes/{recipe_id}:
+    get:
+      operationId: getRecipe
+      parameters:
+        - { name: recipe_id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Recipe" } } } }
+        "404": { description: Not found }
+      x-amazon-apigateway-integration: *recipes_lambda
+  /recipes/search:
+    get:
+      operationId: searchRecipes
+      parameters:
+        - { name: q, in: query, required: false, schema: { type: string } }
+      responses:
+        "200": { description: OK }
+      x-amazon-apigateway-integration: *recipes_lambda
+components:
+  schemas:
+    CreateRecipeRequest:
+      type: object
+      required: [title, summary]
+      properties:
+        title: { type: string }
+        summary: { type: string }
+        steps: { type: array, items: { type: string } }
+        tags: { type: array, items: { type: string } }
+    Recipe:
+      type: object
+      properties:
+        recipe_id: { type: string }
+        title: { type: string }
+        summary: { type: string }
+        steps: { type: array, items: { type: string } }
+        tags: { type: array, items: { type: string } }
